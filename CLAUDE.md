@@ -23,7 +23,8 @@ python3 -m http.server 8000      # then open http://localhost:8000
 | `index.html` | The whole app: HTML, CSS and one module script. Its sections are marked `/* ---------- name ---------- */` |
 | `data/city.bin` | One binary buffer holding every mesh, as Float32 positions and Uint32 indices |
 | `data/city.json` | Index into `city.bin` (`layers.{NAME}.pos/idx = [byteOffset, elementCount]`), plus `trees`, `bridges` (entrances) and `details` (street furniture and labels) |
-| `data/satellite.jpg` | 1820² Esri image, draped on the terrain. North is at the top |
+| `osm/areas.json` | Ground areas (woods, parks, pitches, pools…) from OpenStreetMap. `index.html` paints them onto a 2048² canvas that covers the terrain and the minimap. This replaced an Esri satellite image, whose terms do not suit a public or commercial site; do not bring it back |
+| `tools/areas.mjs` | OpenStreetMap API download → `osm/areas.json`: `node tools/areas.mjs map.json osm/areas.json` |
 | `osm/roads.json`, `osm/pois.json` | Compact OpenStreetMap extract (format below) |
 | `tools/convert.py` | urban:EXPORT `.dae` → `city.bin` / `city.json` |
 | `tools/stairs.py` | Builds stairs from OSM `highway=steps` (see below), adds generated stairs where a bridge end still floats above the street, adds parapets, and builds the bridge entrance list |
@@ -107,7 +108,7 @@ The plan is GitHub Pages: Settings → Pages → Deploy from a branch → `main`
 
 ## Credits that must stay on the page
 
-Map, street names and landmarks © OpenStreetMap contributors (ODbL) · Overture Maps · terrain Copernicus GLO-30 DEM · satellite Esri · model urban:EXPORT. Check each source's terms before any commercial use.
+Map, street names and landmarks © OpenStreetMap contributors (ODbL) · Overture Maps · terrain Copernicus GLO-30 DEM · model urban:EXPORT. Check each source's terms before any commercial use.
 
 ## Known limits and ideas
 

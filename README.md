@@ -32,17 +32,17 @@
 
 - `index.html` — 成個網頁（Three.js 由 CDN 載入）
 - `data/city.bin`、`data/city.json` — 由 urban:EXPORT 嘅 .dae 模型轉出嚟嘅精簡資料
-- `data/satellite.jpg` — 地面衛星圖
+- `osm/areas.json` — 由 OpenStreetMap 抽出嘅林地、公園、球場、泳池等範圍，網頁用佢畫地面同小地圖
 - `osm/roads.json`、`osm/pois.json` — 由 OpenStreetMap 抽出嘅道路同地標（已轉成以模型中心為原點嘅米座標）
 - `tools/convert.py`、`tools/stairs.py`、`tools/details.py` — 轉換腳本（換第二個地區時用）
 
-換地區：喺 urban:EXPORT 下載新嘅 SketchUp (.dae) 同 Satellite (.jpg)，然後：
+換地區：喺 urban:EXPORT 下載新嘅 SketchUp (.dae)，然後：
 
 ```
 python3 tools/convert.py 新模型.dae data
 python3 tools/stairs.py 新模型.dae data osm
 python3 tools/details.py data osm
-cp 新衛星圖.jpg data/satellite.jpg
+node tools/areas.mjs OSM下載檔.json osm/areas.json
 ```
 
 （`osm/` 嘅資料要由 OpenStreetMap API 重新下載該地區，再轉成同樣格式。）
@@ -51,4 +51,4 @@ cp 新衛星圖.jpg data/satellite.jpg
 
 ## 資料來源
 
-地圖 © OpenStreetMap 貢獻者（ODbL）· Overture Maps · 地形 Copernicus GLO-30 DEM © DLR, Airbus, ESA · 衛星圖 Esri · 模型由 [urban:EXPORT](https://urban-export.ildar.space/) 生成。商業用途前請先查閱各來源嘅使用條款。
+地圖 © OpenStreetMap 貢獻者（ODbL）· Overture Maps · 地形 Copernicus GLO-30 DEM © DLR, Airbus, ESA · 模型由 [urban:EXPORT](https://urban-export.ildar.space/) 生成。商業用途前請先查閱各來源嘅使用條款。

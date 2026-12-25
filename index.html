@@ -124,7 +124,7 @@ kbd{font:500 11px var(--f-data);padding:2px 6px;border:1px solid var(--line);bor
   </div>
 </div>
 
-<div id="credits">地圖、街名及地標 © OpenStreetMap 貢獻者 · Overture Maps · 地形 Copernicus DEM · 衛星圖 Esri · 模型 urban:EXPORT</div>
+<div id="credits">地圖、街名及地標 © OpenStreetMap 貢獻者 · Overture Maps · 地形 Copernicus DEM · 模型 urban:EXPORT</div>
 <div id="toast" class="panel"></div>
 
 <div id="touch">
@@ -221,10 +221,10 @@ async function fetchBuf(url) {
   const r = await fetch(url, { cache: 'no-cache' }); if (!r.ok) throw new Error(url + ' ' + r.status);
   return r.arrayBuffer();
 }
-const [meta, bin, satTex] = await Promise.all([
+const [meta, bin, areas] = await Promise.all([
   fetch('data/city.json', { cache: 'no-cache' }).then(r => r.json()).then(j => (step(10), j)),
   fetchBuf('data/city.bin').then(b => (step(40), b)),
-  new THREE.TextureLoader().loadAsync('data/satellite.jpg').then(t => (step(40), t)),
+  fetch('osm/areas.json', { cache: 'no-cache' }).then(r => r.json()).then(j => (step(40), j)),
 ]);
 const F = o => new Float32Array(bin, o[0], o[1]);
 const U = o => new Uint32Array(bin, o[0], o[1]);
@@ -235,9 +235,43 @@ function geomOf(L) {
   return g;
 }
 
-/* ---------- terrain with satellite ---------- */
-satTex.colorSpace = THREE.SRGBColorSpace;
-satTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+/* ---------- ground picture, drawn from OpenStreetMap areas (tools/areas.mjs) ---------- */
+const GROUND_COL = { estate: '#a9a396', park: '#7f9360', grass: '#77924f', scrub: '#5f7a45', wood: '#48663a', earth: '#b39b78', asphalt: '#6f7072', play: '#b9785a', court: '#5b8a6a', turf: '#44713f', water: '#58b4d6' };
+const groundC = document.createElement('canvas'); groundC.width = groundC.height = 2048;
+{
+  const S = groundC.width, g = groundC.getContext('2d'), k = S / (2 * HALF);
+  // seeded, so the ground looks the same on every visit
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const speckle = (size, n, r, cols) => {
+    const c = document.createElement('canvas'); c.width = c.height = size; const q = c.getContext('2d');
+    for (let i = 0; i < n; i++) {
+      const x = rnd() * size, y = rnd() * size, d = r * (0.5 + rnd()); q.fillStyle = cols[i % cols.length];
+      for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) { q.beginPath(); q.arc(x + ox, y + oy, d, 0, 7); q.fill(); } // wraps, so the tiles have no seams
+    }
+    return g.createPattern(c, 'repeat');
+  };
+  const grain = speckle(256, 2600, 1.1, ['rgba(0,0,0,.09)', 'rgba(255,255,255,.08)']);
+  const leaves = speckle(256, 700, 5, ['rgba(20,40,12,.28)', 'rgba(150,180,90,.16)', 'rgba(30,55,20,.24)']);
+  g.fillStyle = '#9d998e'; g.fillRect(0, 0, S, S);
+  g.setTransform(k, 0, 0, k, S / 2, S / 2); // from here on, draw in metres
+  const shape = a => { g.beginPath(); for (const r of a.slice(1)) { for (let i = 0; i < r.length; i += 2) g[i ? 'lineTo' : 'moveTo'](r[i], r[i + 1]); g.closePath(); } };
+  const paint = kinds => { for (const kind of kinds) for (const a of areas.areas) {
+    if (areas.kinds[a[0]] !== kind) continue;
+    shape(a); g.fillStyle = GROUND_COL[kind]; g.fill('evenodd');
+    if (kind === 'wood' || kind === 'scrub') { g.save(); g.scale(1 / k, 1 / k); g.fillStyle = leaves; g.restore(); g.fill('evenodd'); }
+    if (kind === 'court' || kind === 'turf') { // white boundary just inside the edge
+      g.save(); g.clip('evenodd'); g.lineWidth = 2.2; g.strokeStyle = 'rgba(255,255,255,.6)'; g.stroke(); g.lineWidth = 1.4; g.strokeStyle = GROUND_COL[kind]; g.stroke(); g.restore();
+    }
+  } };
+  paint(['estate', 'park', 'earth', 'grass', 'scrub', 'wood', 'asphalt']);
+  const L = meta.layers.LINE_PATHS;
+  if (L) { const p = F(L.pos), ix = U(L.idx); g.beginPath(); for (let i = 0; i < ix.length; i += 2) { g.moveTo(p[ix[i] * 3], p[ix[i] * 3 + 2]); g.lineTo(p[ix[i + 1] * 3], p[ix[i + 1] * 3 + 2]); } g.lineWidth = 2.4; g.lineCap = 'round'; g.strokeStyle = '#b8b2a4'; g.stroke(); }
+  paint(['play', 'court', 'turf', 'water']);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = grain; g.fillRect(0, 0, S, S);
+}
+const groundTex = new THREE.CanvasTexture(groundC);
+groundTex.colorSpace = THREE.SRGBColorSpace;
+groundTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 const terrainG = geomOf(meta.layers.TERRAIN);
 {
   const p = terrainG.attributes.position, uv = new Float32Array(p.count * 2);
@@ -245,7 +279,7 @@ const terrainG = geomOf(meta.layers.TERRAIN);
   terrainG.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   terrainG.computeVertexNormals();
 }
-const terrain = new THREE.Mesh(terrainG, new THREE.MeshLambertMaterial({ map: satTex }));
+const terrain = new THREE.Mesh(terrainG, new THREE.MeshLambertMaterial({ map: groundTex }));
 terrain.receiveShadow = true;
 scene.add(terrain);
 
@@ -829,11 +863,26 @@ $('b-help').onclick = () => { $('start').hidden = false; $('go').textContent = '
 
 /* ---------- minimap ---------- */
 const mapC = $('map'), mg = mapC.getContext('2d');
-const satImg = document.createElement('canvas'); satImg.width = satImg.height = mapC.width;
-satImg.getContext('2d').drawImage(satTex.image, 0, 0, mapC.width, mapC.width);
+const mapImg = document.createElement('canvas'); mapImg.width = mapImg.height = mapC.width;
+{ // the ground picture with the roads, buildings and footbridges on top, seen from above
+  const g = mapImg.getContext('2d'), W = mapImg.width, k = W / (2 * HALF);
+  g.drawImage(groundC, 0, 0, W, W); g.setTransform(k, 0, 0, k, W / 2, W / 2); g.lineWidth = 0.8;
+  const plan = (name, col) => {
+    const L = meta.layers[name]; if (!L) return; const p = F(L.pos), ix = U(L.idx);
+    g.beginPath();
+    for (let i = 0; i < ix.length; i += 3) {
+      const [ax, az, bx, bz, cx, cz] = [0, 1, 2].flatMap(j => [p[ix[i + j] * 3], p[ix[i + j] * 3 + 2]]);
+      // roofs and floors wind opposite ways and would cancel out in the fill, so turn every triangle the same way
+      const flip = (bx - ax) * (cz - az) < (bz - az) * (cx - ax);
+      g.moveTo(ax, az); g.lineTo(flip ? cx : bx, flip ? cz : bz); g.lineTo(flip ? bx : cx, flip ? bz : cz); g.closePath();
+    }
+    g.fillStyle = g.strokeStyle = col; g.fill(); g.stroke(); // the stroke hides hairlines between triangles
+  };
+  plan('ROAD_SURF', '#4c4f55'); Object.keys(meta.layers).filter(n => n.startsWith('B_')).forEach(n => plan(n, '#ddd6c6')); plan('BRIDGES', '#8fb3a6');
+}
 function drawMap() {
   const W = mapC.width;
-  mg.drawImage(satImg, 0, 0, W, W);
+  mg.drawImage(mapImg, 0, 0, W, W);
   const px = (player.pos.x + HALF) / (2 * HALF) * W, pz = (player.pos.z + HALF) / (2 * HALF) * W;
   mg.save(); mg.translate(px, pz); mg.rotate(-player.yaw);
   mg.fillStyle = 'rgba(242,179,61,.28)'; mg.beginPath(); mg.moveTo(0, 0); mg.arc(0, 0, 46, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); mg.fill();
