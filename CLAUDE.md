@@ -29,6 +29,8 @@ python3 -m http.server 8000      # then open http://localhost:8000
 | `tools/convert.py` | urban:EXPORT `.dae` → `city.bin` / `city.json` |
 | `tools/stairs.py` | Builds stairs from OSM `highway=steps` (see below), adds generated stairs where a bridge end still floats above the street, adds parapets, and builds the bridge entrance list |
 | `tools/details.py` | Uses OSM to add road surfaces, markings, covered walkways, lamps, traffic lights, street name plates, bus shelters, canopy posts and labels |
+| `PLAN-1990s.md` | Spec for the 1995 樂富中心 version. Read it before any work on old maps or eras |
+| `tools/oldmap.py` | Lays Lands Department survey sheets under the current model outlines, in model coordinates |
 | `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` | Icons |
 
 ### Rebuilding the data
